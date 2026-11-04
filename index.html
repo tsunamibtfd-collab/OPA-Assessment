@@ -521,11 +521,6 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 /* ========================================================= */
 
 const LEVELS = [
-  { id:"violet", name:"Violet — Learn to Play", color:"var(--violet)",
-    categories:{
-      "General Play":["Learning the rules and scoring","Learning the basic shots (serve, return, third shot, dink, volley)"],
-      "Positioning":["Learning basic positioning"], "Fast Game":null, "Slow Game":null, "Strategy":null
-    }},
   { id:"indigo", name:"Indigo", color:"var(--indigo)",
     categories:{
       "General Play":["Knows the basic rules of pickleball and how to keep score","Serves and returns in court 50% of the time","Maintains a rally of 3 shots (groundstrokes, volleys, dinks)"],
@@ -864,10 +859,10 @@ function effectiveRoster(){
   return list;
 }
 
-let currentLevelIdx = 2;
+let currentLevelIdx = 1;
 let checks = {};
 let categoryComments = {};
-let assessorLevelIdx = 2;
+let assessorLevelIdx = 1;
 let manualLevelOverride = false;
 let draftSaveTimer = null;
 let loadingDraft = false;
@@ -1640,13 +1635,13 @@ async function saveDraftNow(){
   queueOp("evaluation_drafts", "upsert", row, { onConflict: "assessor_id,player_id", dedupeKey: "draft-" + session.user.id + "-" + currentPlayer.id });
 }
 function levelIdxFromSession(sessionStr){
-  if(!sessionStr) return 2;
+  if(!sessionStr) return 1;
   const lower = sessionStr.toLowerCase();
   for(let i = 0; i < LEVELS.length; i++){
     const word = LEVELS[i].name.split(" —")[0].trim().toLowerCase();
     if(lower.includes(word)) return i;
   }
-  return 2;
+  return 1;
 }
 
 async function loadDraftForPlayer(player){
