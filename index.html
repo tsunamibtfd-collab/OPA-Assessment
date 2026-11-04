@@ -266,6 +266,14 @@
       </div>
 
       <div class="card">
+        <h2>Add from member list</h2>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin-top:-6px;margin-bottom:10px;">Search active OPA members and add them to your session's roster. Needs a connection.</p>
+        <input type="text" id="memberSearch" placeholder="Start typing a name (2+ letters)" autocomplete="off">
+        <div id="memberResults" style="margin-top:10px;"></div>
+        <div class="status-msg" id="memberStatusMsg"></div>
+      </div>
+
+      <div class="card">
         <h2>Add a player</h2>
         <label class="field-label" for="newPlayerName">Player name</label>
         <input type="text" id="newPlayerName" placeholder="e.g. Sam Tremblay">
@@ -452,6 +460,7 @@
         <h3>Players (the roster)</h3>
         <ul>
           <li><b>My session:</b> pick the session you are assessing. You only see the players for your session. New players start at the level named in the session.</li>
+          <li><b>Add from member list:</b> search for an active OPA member by name and tap Add to put them in your session's roster (needs a connection).</li>
           <li><b>Add a player:</b> type a name and tap Add. <b>Add many:</b> use the bulk box, one name per line.</li>
           <li><b>Filter:</b> type in the search box to narrow the list.</li>
           <li><b>Edit identifiers:</b> tap Edit on a player to record shirt colour, shorts colour, accessories and other identifying notes.</li>
@@ -914,6 +923,7 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("tabHelp").addEventListener("click", goToHelp);
   document.getElementById("backToRoster").addEventListener("click", goToRoster);
   document.getElementById("addPlayerBtn").addEventListener("click", addPlayer);
+  document.getElementById("memberSearch").addEventListener("input", onMemberSearchInput);
   document.getElementById("bulkAddBtn").addEventListener("click", bulkAddPlayers);
   document.getElementById("editPlayerBtn").addEventListener("click", openEditPlayer);
   document.getElementById("epCancelBtn").addEventListener("click", () => document.getElementById("editPlayerCard").classList.add("hidden"));
@@ -1282,6 +1292,57 @@ function renderNewPlayerChips(){
   document.getElementById("npIdSummary").innerHTML = parts.length
     ? `<strong>Identifying as:</strong> ${parts.join(" · ")}`
     : "Tap the colours and features that match this player.";
+}
+
+/* ---------- Member directory (names only; emails stay on the server) ---------- */
+let memberSearchTimer = null;
+function onMemberSearchInput(){
+  clearTimeout(memberSearchTimer);
+  memberSearchTimer = setTimeout(runMemberSearch, 300);
+}
+
+async function runMemberSearch(){
+  const q = document.getElementById("memberSearch").value.trim();
+  const box = document.getElementById("memberResults");
+  const statusEl = document.getElementById("memberStatusMsg");
+  statusEl.textContent = "";
+  if(q.length < 2){ box.innerHTML = ""; return; }
+  box.innerHTML = '<p class="empty">Searching…</p>';
+  let data = null, error = null;
+  try{ ({ data, error } = await sb.rpc("search_members", { q })); }catch(e){ error = e; }
+  if(error || !data){
+    box.innerHTML = '<p class="empty">Couldn\'t search (no connection, or the member list is not set up yet).</p>';
+    return;
+  }
+  if(data.length === 0){ box.innerHTML = '<p class="empty">No active members match.</p>'; return; }
+  const loc = document.getElementById("mySessionSelect").value;
+  const roster = effectiveRoster();
+  box.innerHTML = "";
+  data.forEach(m => {
+    const already = loc && roster.some(p => p.member_id === m.id && p.location === loc);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line, #ddd);";
+    const nm = document.createElement("span");
+    nm.textContent = m.name;
+    const btn = document.createElement("button");
+    btn.className = "btn-primary";
+    btn.style.cssText = "padding:6px 14px;";
+    btn.textContent = already ? "In roster" : "Add";
+    btn.disabled = !!already;
+    btn.addEventListener("click", () => addMemberToRoster(m, btn));
+    row.appendChild(nm); row.appendChild(btn);
+    box.appendChild(row);
+  });
+}
+
+function addMemberToRoster(m, btn){
+  const statusEl = document.getElementById("memberStatusMsg");
+  const loc = document.getElementById("mySessionSelect").value;
+  if(!loc){ statusEl.textContent = "Select your session first (My session, above)."; return; }
+  queueOp("players", "insert", { id: genId(), name: m.name, location: loc, member_id: m.id, created_by: session.user.id });
+  btn.textContent = "In roster"; btn.disabled = true;
+  statusEl.textContent = `Added ${m.name}.`;
+  refreshRosterFromCache();
 }
 
 function addPlayer(){
